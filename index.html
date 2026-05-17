@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <title>Analista de Calorías</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🥗%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+
+<!-- Onboarding -->
+<dialog id="onboarding">
+  <form method="dialog">
+    <h2>Bienvenido a Analista de Calorías</h2>
+    <p>Esta app analiza fotos de tu comida con la IA de Claude para estimar calorías y macronutrientes. Necesitas una clave API de Anthropic.</p>
+    <p class="hint">Obtén una clave gratis en <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>. Se guarda solo en tu navegador.</p>
+    <label>
+      Clave API
+      <input type="password" id="onboarding-key" placeholder="sk-ant-..." required autocomplete="off">
+    </label>
+    <button type="submit" class="primary">Empezar</button>
+  </form>
+</dialog>
+
+<!-- App -->
+<header class="app-header">
+  <h1>🥗 Analista</h1>
+  <nav class="tabs">
+    <button class="tab active" data-tab="hoy">Hoy</button>
+    <button class="tab" data-tab="historial">Historial</button>
+    <button class="tab" data-tab="ajustes">Ajustes</button>
+  </nav>
+</header>
+
+<main>
+  <!-- HOY -->
+  <section id="tab-hoy" class="tab-panel active">
+    <div class="summary">
+      <div class="ring-wrap">
+        <svg class="ring" viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="52" class="ring-bg"></circle>
+          <circle cx="60" cy="60" r="52" class="ring-fg" id="ring-fg"></circle>
+        </svg>
+        <div class="ring-text">
+          <div class="ring-current" id="ring-current">0</div>
+          <div class="ring-goal">/ <span id="ring-goal">2000</span> kcal</div>
+        </div>
+      </div>
+      <div class="macros">
+        <div class="macro">
+          <div class="macro-label">Proteínas</div>
+          <div class="macro-bar"><div class="macro-fill protein" id="bar-protein"></div></div>
+          <div class="macro-val"><span id="val-protein">0</span> / <span id="goal-protein">150</span> g</div>
+        </div>
+        <div class="macro">
+          <div class="macro-label">Carbohidratos</div>
+          <div class="macro-bar"><div class="macro-fill carbs" id="bar-carbs"></div></div>
+          <div class="macro-val"><span id="val-carbs">0</span> / <span id="goal-carbs">200</span> g</div>
+        </div>
+        <div class="macro">
+          <div class="macro-label">Grasas</div>
+          <div class="macro-bar"><div class="macro-fill fat" id="bar-fat"></div></div>
+          <div class="macro-val"><span id="val-fat">0</span> / <span id="goal-fat">65</span> g</div>
+        </div>
+      </div>
+    </div>
+
+    <button class="add-meal-btn" id="add-meal-btn">
+      <span class="plus">+</span> Añadir comida con foto
+    </button>
+    <input type="file" id="file-input" accept="image/*" capture="environment" hidden>
+
+    <h2 class="section-title">Comidas de hoy</h2>
+    <ul class="meal-list" id="meal-list">
+      <li class="empty" id="meals-empty">Aún no has añadido ninguna comida hoy.</li>
+    </ul>
+  </section>
+
+  <!-- HISTORIAL -->
+  <section id="tab-historial" class="tab-panel">
+    <h2 class="section-title">Últimos 7 días</h2>
+    <div class="chart-wrap">
+      <canvas id="history-chart"></canvas>
+    </div>
+    <div class="stats" id="history-stats"></div>
+  </section>
+
+  <!-- AJUSTES -->
+  <section id="tab-ajustes" class="tab-panel">
+    <form id="settings-form" class="settings">
+      <h2 class="section-title">Objetivos diarios</h2>
+      <label>
+        Calorías (kcal)
+        <input type="number" id="set-calories" min="500" max="6000" step="50" required>
+      </label>
+      <label>
+        Proteínas (g)
+        <input type="number" id="set-protein" min="0" max="500" step="5" required>
+      </label>
+      <label>
+        Carbohidratos (g)
+        <input type="number" id="set-carbs" min="0" max="800" step="5" required>
+      </label>
+      <label>
+        Grasas (g)
+        <input type="number" id="set-fat" min="0" max="300" step="5" required>
+      </label>
+
+      <h2 class="section-title">API de Claude</h2>
+      <label>
+        Clave API
+        <input type="password" id="set-key" placeholder="sk-ant-..." autocomplete="off">
+      </label>
+      <label>
+        Modelo
+        <select id="set-model">
+          <option value="claude-sonnet-4-6">Sonnet 4.6 (recomendado, equilibrio coste/calidad)</option>
+          <option value="claude-opus-4-7">Opus 4.7 (máxima calidad, más caro)</option>
+          <option value="claude-haiku-4-5">Haiku 4.5 (más rápido y barato)</option>
+        </select>
+      </label>
+
+      <button type="submit" class="primary">Guardar</button>
+      <p class="save-feedback" id="save-feedback"></p>
+
+      <h2 class="section-title danger-title">Zona peligrosa</h2>
+      <button type="button" class="danger" id="clear-data">Borrar todos los datos</button>
+    </form>
+  </section>
+</main>
+
+<!-- Modal de revisión tras analizar foto -->
+<dialog id="review-dialog">
+  <form method="dialog" class="review-form">
+    <h2>Revisar comida</h2>
+    <img id="review-image" alt="Foto del plato">
+    <div id="analysis-status" class="analysis-status">
+      <div class="spinner"></div>
+      <span>Analizando con Claude...</span>
+    </div>
+    <div id="analysis-result" hidden>
+      <label>
+        Nombre
+        <input type="text" id="review-name" required>
+      </label>
+      <label>
+        Descripción
+        <textarea id="review-description" rows="2"></textarea>
+      </label>
+      <div class="grid-4">
+        <label>
+          Calorías
+          <input type="number" id="review-calories" min="0" step="1" required>
+        </label>
+        <label>
+          Proteínas (g)
+          <input type="number" id="review-protein" min="0" step="0.1" required>
+        </label>
+        <label>
+          Carbohid. (g)
+          <input type="number" id="review-carbs" min="0" step="0.1" required>
+        </label>
+        <label>
+          Grasas (g)
+          <input type="number" id="review-fat" min="0" step="0.1" required>
+        </label>
+      </div>
+      <p class="confidence" id="review-confidence"></p>
+    </div>
+    <div id="analysis-error" class="error" hidden></div>
+    <div class="review-actions">
+      <button type="button" value="cancel" id="review-cancel">Cancelar</button>
+      <button type="submit" class="primary" id="review-save" disabled>Añadir al día</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
